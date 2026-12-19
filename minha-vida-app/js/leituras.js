@@ -95,7 +95,7 @@ VIEWS.leituras = () => {
   return {
     title: 'Leituras',
     html: `<div class="seg" role="tablist" style="margin-bottom:12px">${tabs.map(([id, l]) => `<button role="tab" class="${U.tab === id ? 'on' : ''}" data-lt-tab="${id}">${esc(l)}</button>`).join('')}</div>${body}
-      <p class="tiny muted" style="text-align:center;margin-top:14px">Textos completos pela Europe PMC · só artigos de acesso aberto</p>`,
+      <p class="tiny muted" style="text-align:center;margin-top:14px">Textos completos pelo PubMed Central e Europe PMC · só artigos de acesso aberto</p>`,
     after(m) {
       bindCommon(m);
       if (U.tab === 'semana') ltSave();
@@ -147,7 +147,7 @@ function ltInline(node) {
       if (c.nodeType === 3) { h += esc(c.nodeValue); t += c.nodeValue; continue; }
       if (c.nodeType !== 1) continue;
       const tag = c.localName;
-      if (tag === 'xref') { const v = c.textContent.trim(); if (v) { h += `<sup class="lt-ref">${esc(v)}</sup>`; t += `[${v}]`; } continue; }
+      if (tag === 'xref') { const v = c.textContent.trim(); if (!v) continue; if (/^[\d\s,–-]+$/.test(v)) { h += `<sup class="lt-ref">${esc(v)}</sup>`; t += `[${v}]`; } else { h += `<span class="lt-cite">${esc(v)}</span>`; t += v; } continue; }
       if (/^(inline-formula|disp-formula|tex-math)$/.test(tag)) { const v = c.textContent.replace(/\s+/g, ' ').trim(); h += `<span class="lt-math">${esc(v)}</span>`; t += v; continue; }
       if (/^(fig|table-wrap|fn|inline-graphic|graphic|media|supplementary-material)$/.test(tag)) continue;
       const wrap = { italic: 'i', bold: 'b', sup: 'sup', sub: 'sub', sc: 'span', underline: 'u' }[tag];
@@ -208,20 +208,66 @@ function ltParse(xml, id) {
     license: lic ? lic.textContent.replace(/\s+/g, ' ').trim() : '', licUrl, blocks, refs, words, hasBody: !!body
   };
 }
-async function ltLoadArticle(id) {
-  let xml = await ltCacheGet('art/' + id);
-  if (!xml) {
-    if (!navigator.onLine) throw new Error('Sem conexão. Abra este artigo uma vez com internet para ele ficar salvo para ler offline.');
-    const r = await fetch(`${LT.API}/${encodeURIComponent(id)}/fullTextXML`);
-    if (r.status === 404) throw Object.assign(new Error('O texto completo deste artigo não está disponível em acesso aberto na Europe PMC.'), { notOA: true });
-    if (!r.ok) throw new Error(`A Europe PMC não respondeu (erro ${r.status}). Tente de novo daqui a pouco.`);
-    xml = await r.text();
-    ltCachePut('art/' + id, xml);
+/* duas fontes do mesmo texto (JATS): a que responder primeiro vence; cada uma com tempo-limite */
+const LT_SOURCES = [
+  { name: 'PubMed Central', url: id => `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&id=${id.replace(/^PMC/i, '')}&tool=minhavida` },
+  { name: 'Europe PMC', url: id => `${LT.API}/${encodeURIComponent(id)}/fullTextXML` }
+];
+async function ltFetchText(url, ms, signal) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+  const stop = () => ctl.abort(); if (signal) signal.addEventListener('abort', stop);
+  try {
+    const r = await fetch(url, { signal: ctl.signal });
+    if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+    const x = await r.text();
+    if (!/<article[\s>]/.test(x) || !/<body[\s>]/.test(x)) throw Object.assign(new Error('sem texto completo'), { status: 404 });
+    return x;
+  } finally { clearTimeout(t); if (signal) signal.removeEventListener('abort', stop); }
+}
+async function ltDownload(id) {
+  const all = new AbortController(); let last = null;
+  const one = async src => { for (let i = 0; i < 2; i++) { try { return await ltFetchText(src.url(id), 15000, all.signal); } catch (e) { last = e; if (e.status === 404 || all.signal.aborted) throw e; await new Promise(r => setTimeout(r, 800)); } } throw last; };
+  try { const x = await Promise.any(LT_SOURCES.map(one)); all.abort(); return x; }
+  catch (e) {
+    const errs = (e.errors || [e]);
+    if (errs.every(x => x && x.status === 404)) throw Object.assign(new Error('O texto completo deste artigo não está disponível em acesso aberto.'), { notOA: true });
+    throw new Error('As bases de artigos (PubMed Central e Europe PMC) não responderam agora. Tente de novo em alguns minutos.');
   }
+}
+const LT_INFLIGHT = new Map();
+function ltGetXml(id) {
+  if (LT_INFLIGHT.has(id)) return LT_INFLIGHT.get(id);
+  const p = (async () => {
+    let xml = await ltCacheGet('art/' + id);
+    if (xml) return xml;
+    if (!navigator.onLine) throw new Error('Sem conexão. Abra este artigo uma vez com internet para ele ficar salvo para ler offline.');
+    xml = await ltDownload(id);
+    await ltCachePut('art/' + id, xml);
+    return xml;
+  })().finally(() => LT_INFLIGHT.delete(id));
+  LT_INFLIGHT.set(id, p); return p;
+}
+async function ltLoadArticle(id) {
+  const xml = await ltGetXml(id);
   const art = ltParse(xml, id);
   const tr = await ltCacheGet('tr/' + id);
   LT.tr = tr ? JSON.parse(tr) : {};
   return art;
+}
+/* baixa em segundo plano os artigos da semana, um por vez, para abrirem na hora */
+async function ltPrefetch() {
+  if (LT._pf || !navigator.onLine) return; LT._pf = true;
+  try {
+    const w = LT.list && LT.list.semanas && LT.list.semanas[0]; if (!w) return;
+    const L = lst();
+    const ids = w.artigos.map(a => a.pmcid).filter(id => id && !(L.prog[id] || {}).done);
+    for (const id of ids) {
+      if (!navigator.onLine) break;
+      if (await ltCacheGet('art/' + id)) continue;
+      try { await ltGetXml(id); } catch (e) { }
+      await new Promise(r => setTimeout(r, 1500));
+    }
+  } finally { LT._pf = false; }
 }
 
 /* ---------- leitor ---------- */
@@ -244,17 +290,17 @@ VIEWS.ler = () => {
   const meta = ltFind(id) || { pmcid: id };
   const a = LT.art && LT.art.id === id ? LT.art : null;
   if (!a && LT.artErr && LT._errId === id) {
-    const url = `https://europepmc.org/article/PMC/${encodeURIComponent(id)}`;
-    return { title: 'Leitor', html: `<div class="card"><h2>${esc(meta.titulo || id)}</h2><div class="err">${esc(LT.artErr)}</div><div class="row wrap"><button class="btn p" data-lt-retry>Tentar de novo</button><a class="btn" href="${url}" target="_blank" rel="noopener">Abrir na Europe PMC</a></div></div>`, after(m) { $('[data-lt-retry]', m).onclick = () => { LT.artErr = ''; render(); }; } };
+    const url = `https://pmc.ncbi.nlm.nih.gov/articles/${encodeURIComponent(id)}/`;
+    return { title: 'Leitor', html: `<div class="card"><h2>${esc(meta.titulo || id)}</h2><div class="err">${esc(LT.artErr)}</div><div class="row wrap"><button class="btn p" data-lt-retry>Tentar de novo</button><a class="btn" href="${url}" target="_blank" rel="noopener">Abrir no site do artigo</a></div></div>`, after(m) { $('[data-lt-retry]', m).onclick = () => { LT.artErr = ''; render(); }; } };
   }
   if (!a) {
     ltLoadArticle(id).then(art => { LT.art = art; LT.artErr = ''; }).catch(e => { LT.art = null; LT.artErr = e.message; LT._errId = id; }).finally(() => { if (S.view === 'ler') render(); });
-    return { title: 'Leitor', html: `<div class="card">${empty('Abrindo o artigo…', esc(meta.titulo || id))}</div>` };
+    return { title: 'Leitor', html: `<div class="card lt-loading"><div class="lt-spin" aria-hidden="true"></div>${empty('Baixando o artigo…', esc(meta.titulo || id) + '<br><span class="tiny">Na primeira vez pode levar alguns segundos. Depois ele fica salvo no aparelho.</span>')}</div>` };
   }
   const pt = LT.trOn;
   const mins = Math.max(1, Math.round(a.words / 200));
   const nTr = a.blocks.filter(b => LT.tr[b.i]).length;
-  const orig = `https://europepmc.org/article/PMC/${encodeURIComponent(id)}`;
+  const orig = `https://pmc.ncbi.nlm.nih.gov/articles/${encodeURIComponent(id)}/`;
   return {
     title: 'Leitor',
     actions: `<button class="ib ${pt ? 'on' : ''}" data-lt-tr aria-pressed="${pt}" aria-label="${pt ? 'Ver original em inglês' : 'Traduzir para o português'}" title="Traduzir">${ic('globe')}</button>
@@ -512,6 +558,7 @@ document.addEventListener('keydown', e => { if (S.view !== 'hoje' || (e.key !== 
 setTimeout(async () => {
   if (!S.settings || !navigator.onLine) return;
   const d = await ltLoadList(); const w = d && d.semanas && d.semanas[0];
+  setTimeout(ltPrefetch, 4000);
   const L = lst();
   if (w && L.seen !== w.semana && !/^(leituras|hoje)$/.test(S.view) && !sheets.length && !$('#toast').children.length) toast(`Nova lista de leituras: ${w.artigos.length} artigos.`, { ms: 9000, action: { label: 'Ver', fn: () => { S.ui.lt.tab = 'semana'; go('leituras'); } } });
 }, 2500);
