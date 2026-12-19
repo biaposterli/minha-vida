@@ -416,3 +416,6 @@ body.reading #toast{bottom:calc(var(--safe-b) + 16px)}
 .lt-gi .t{font-size:17px}
 input[type=range]{accent-color:var(--g)}
 #onb .btn,#ltAdd .btn{flex:none;white-space:nowrap}
+.lt-hm{cursor:pointer}
+.lt-ht{font-family:var(--disp);font-weight:600;font-size:17px;line-height:1.3;margin:4px 0 2px;font-variation-settings:'SOFT' 100}
+.lt-home .lt-bar{margin-top:0}

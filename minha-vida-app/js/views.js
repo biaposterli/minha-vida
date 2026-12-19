@@ -51,6 +51,7 @@ function bindCommon(root) {
 }
 
 /* ---------- HOJE ---------- */
+const HOME_EXTRA = {}; // módulos da tela inicial vindos de outros arquivos (ex.: leituras.js)
 VIEWS.hoje = () => {
   const st = S.settings, td = today(), now = new Date();
   const h = now.getHours(); const hi = h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
@@ -73,6 +74,7 @@ VIEWS.hoje = () => {
     habitos: () => { const hs = all('habit'); if (!hs.length) return ''; return `<section class="card"><h2>Hábitos de hoje <a class="more" href="#habitos">Ver</a></h2><div class="row wrap" style="gap:8px">${hs.map(hb => { const on = (hb.log || []).includes(td); return `<button class="chip ${on ? 'on' : ''}" data-hab="${hb.id}" aria-pressed="${on}">${on ? ic('check', 's') : ''}${esc(hb.title)}</button>`; }).join('')}</div></section>`; },
     entrada: () => { const p = all('inbox').filter(i => i.status === 'pendente'); return p.length ? `<section class="card"><h2>Caixa de entrada <span class="pill">${p.length}</span><a class="more" href="#entrada">Organizar</a></h2><p class="small muted" style="margin:0">${p.length} item(ns) aguardando classificação.</p></section>` : ''; }
   };
+  for (const [k, f] of Object.entries(HOME_EXTRA)) cards[k] = f;
   const order = st.home.filter(x => x.on && cards[x.id]).map(x => cards[x.id]());
   const onboard = !st.onboarded ? `<section class="card" style="border-color:var(--g2)"><h2>Bem-vinda ao Minha Vida</h2><p class="small" style="margin:0 0 8px">Tudo fica guardado neste aparelho, sem conta e sem mensalidade. Como você quer ser chamada?</p><form class="row" id="onb"><input type="text" name="n" placeholder="Seu nome" aria-label="Seu nome"><button class="btn p">Salvar</button></form><div class="row wrap" style="margin-top:10px;gap:8px"><span class="small">Já usou o app antes?</span><label class="btn sm">${ic('inbox', 's')} Restaurar backup (.json)<input type="file" accept="application/json,.json" id="onbImp" hidden></label></div><p class="tiny muted" style="margin:10px 0 0">No iPhone, abra pelo Safari e use Compartilhar → Adicionar à Tela de Início. Faça backups em Configurações: o iOS pode apagar dados de sites pouco usados.</p></section>` : '';
   const oldest = [...S.recs.values()].reduce((m, r) => r.createdAt && r.createdAt < m ? r.createdAt : m, new Date().toISOString());
@@ -880,7 +882,7 @@ VIEWS.foco = () => {
 };
 
 /* ---------- CONFIGURAÇÕES, BACKUP, HISTÓRICO ---------- */
-const HOME_LABEL = { agenda: 'Agenda de hoje', prioridades: 'Três prioridades', atrasadas: 'Pendências vencidas', prazos: 'Próximos prazos', financas: 'Resumo financeiro', habitos: 'Hábitos', entrada: 'Caixa de entrada' };
+const HOME_LABEL = { agenda: 'Agenda de hoje', prioridades: 'Três prioridades', atrasadas: 'Pendências vencidas', prazos: 'Próximos prazos', financas: 'Resumo financeiro', habitos: 'Hábitos', entrada: 'Caixa de entrada', leituras: 'Leitura da semana' };
 VIEWS.config = () => {
   const st = S.settings;
   const counts = {}; for (const r of S.recs.values()) if (r.type !== 'log') counts[r.type] = (counts[r.type] || 0) + 1;

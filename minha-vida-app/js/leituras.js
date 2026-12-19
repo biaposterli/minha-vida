@@ -114,7 +114,7 @@ VIEWS.leituras = () => {
   };
 };
 
-function ltOpen(id) { S.params.ler = id; lst().last = id; ltSave(); go('ler'); }
+function ltOpen(id) { S.params.ler = id; const L = lst(); L.last = id; const w = LT.list && LT.list.semanas && LT.list.semanas[0]; if (w) L.seen = w.semana; ltSave(); go('ler'); }
 
 async function ltAddArticle(q, btn) {
   q = String(q || '').trim(); if (!q) return;
@@ -483,12 +483,38 @@ function ltExportCsv() {
   downloadFile(`glossario-${today()}.csv`, csv(rows, [['termo', 'term'], ['traducao', 'tr'], ['definicao', 'def'], ['classe', 'cls'], ['nota', 'note'], ['contexto', 'ctx'], ['artigo', 'artTitle']]), 'text/csv;charset=utf-8');
 }
 
+/* ---------- tela inicial: leitura da semana ---------- */
+HOME_EXTRA.leituras = () => {
+  if (!LT.list && !LT.listErr) { ltLoadList().then(() => { if (S.view === 'hoje' && !sheets.length) render(); }); return ''; }
+  const w = LT.list && LT.list.semanas && LT.list.semanas[0]; if (!w) return '';
+  const L = lst(); const prog = id => L.prog[id] || {};
+  const arts = w.artigos.filter(a => a.pmcid); const lidos = arts.filter(a => prog(a.pmcid).done).length;
+  const all = ltAllArticles();
+  const cur = L.last && all.get(L.last) && !prog(L.last).done && (prog(L.last).pct || 0) > 2 ? all.get(L.last) : null;
+  const next = cur || arts.find(a => !prog(a.pmcid).done);
+  const novo = L.seen !== w.semana;
+  const head = `<h2>Leitura da semana ${novo ? '<span class="pill amber">nova lista</span>' : `<span class="pill ${lidos === arts.length ? 'green' : ''}">${lidos}/${arts.length}</span>`}<a class="more" href="#leituras">Ver lista</a></h2>`;
+  if (!next) return `<section class="card">${head}${empty('Você leu todos os artigos desta semana!', 'A próxima lista chega no domingo.')}</section>`;
+  const pct = Math.round(prog(next.pmcid).pct || 0);
+  return `<section class="card lt-home">${head}
+    <div class="lt-hm" data-read="${esc(next.pmcid)}" role="button" tabindex="0">
+      <div class="tiny muted">${cur ? 'Continuar de onde parou' : 'Próxima leitura'}${next.tema ? ' · ' + esc(next.tema) : ''}</div>
+      <div class="lt-ht">${esc(next.titulo || next.pmcid)}</div>
+      <div class="tiny muted">${esc([next.autores, next.revista, next.ano].filter(Boolean).join(' · '))}</div>
+      ${next.porque && !cur ? `<p class="small lt-why" style="margin:6px 0 8px">${esc(next.porque)}</p>` : ''}
+      <div class="row" style="gap:10px;margin-top:8px"><div class="lt-bar sp" aria-hidden="true"><i style="width:${pct}%"></i></div><span class="btn sm p">${cur ? 'Continuar' : 'Ler'}</span></div>
+    </div></section>`;
+};
+document.addEventListener('click', e => { if (S.view !== 'hoje') return; const r = e.target.closest('#main .lt-hm[data-read]'); if (r) { e.preventDefault(); ltOpen(r.dataset.read); } });
+document.addEventListener('keydown', e => { if (S.view !== 'hoje' || (e.key !== 'Enter' && e.key !== ' ')) return; const r = e.target.closest && e.target.closest('#main .lt-hm[data-read]'); if (r) { e.preventDefault(); ltOpen(r.dataset.read); } });
+
 /* ---------- aviso de lista nova ao abrir o app ---------- */
 setTimeout(async () => {
   if (!S.settings || !navigator.onLine) return;
   const d = await ltLoadList(); const w = d && d.semanas && d.semanas[0];
   const L = lst();
-  if (w && L.seen !== w.semana && S.view !== 'leituras' && !sheets.length && !$('#toast').children.length) toast(`Nova lista de leituras: ${w.artigos.length} artigos.`, { ms: 9000, action: { label: 'Ver', fn: () => { S.ui.lt.tab = 'semana'; go('leituras'); } } });
+  if (w && L.seen !== w.semana && !/^(leituras|hoje)$/.test(S.view) && !sheets.length && !$('#toast').children.length) toast(`Nova lista de leituras: ${w.artigos.length} artigos.`, { ms: 9000, action: { label: 'Ver', fn: () => { S.ui.lt.tab = 'semana'; go('leituras'); } } });
 }, 2500);
 // se o app abriu direto numa tela daqui (antes deste arquivo carregar), redesenha
 if (/^#(leituras|ler)$/.test(location.hash) && S.settings && S.view !== location.hash.slice(1)) route();
+else if (S.settings && S.view === 'hoje') render();

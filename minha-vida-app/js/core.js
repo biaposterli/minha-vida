@@ -1,6 +1,6 @@
 /* Minha Vida — núcleo: utilidades, banco local (IndexedDB), registros, formulários e ações seguras. */
 'use strict';
-const APP_VERSION = '1.7.1';
+const APP_VERSION = '1.7.2';
 const P = window.MVParser;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -97,7 +97,7 @@ const EV_COLORS = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5
 const DEFAULTS = {
   id: 'settings', type: 'settings', name: '', theme: 'auto', weekStart: 0, dayStart: 6, dayEnd: 23,
   autoSimple: false, defaultReminder: 30, inAppAlerts: true, quiet: { on: false, from: '22:00', to: '07:00' }, showFinanceHome: true,
-  home: ['agenda', 'prioridades', 'atrasadas', 'prazos', 'financas', 'habitos', 'entrada'].map(id => ({ id, on: true })),
+  home: ['agenda', 'prioridades', 'leituras', 'atrasadas', 'prazos', 'financas', 'habitos', 'entrada'].map(id => ({ id, on: true })),
   evCats: [{ name: 'Acadêmico', color: 0 }, { name: 'Trabalho', color: 1 }, { name: 'Saúde', color: 2 }, { name: 'Pessoal', color: 4 }, { name: 'Prazos', color: 3 }, { name: 'Outros', color: 6 }],
   expCats: ['Alimentação', 'Transporte', 'Moradia', 'Saúde', 'Educação', 'Lazer', 'Assinaturas', 'Compras', 'Cuidados pessoais', 'Outros'],
   incCats: ['Bolsa', 'Salário', 'Vendas', 'Presente', 'Outros'],
@@ -117,7 +117,7 @@ async function loadAll() {
   const st = S.recs.get('settings');
   S.settings = Object.assign(structuredClone(DEFAULTS), st || {});
   // garante novos módulos da tela inicial
-  for (const h of DEFAULTS.home) if (!S.settings.home.find(x => x.id === h.id)) S.settings.home.push({ ...h });
+  DEFAULTS.home.forEach((h, i) => { if (!S.settings.home.find(x => x.id === h.id)) S.settings.home.splice(Math.min(i, S.settings.home.length), 0, { ...h }); });
   S.recs.delete('settings');
   // limpa histórico antigo (mantém os 400 mais recentes)
   const logs = all('log').sort((a, b) => b.at.localeCompare(a.at));
