@@ -62,6 +62,7 @@ Privacidade: na camada gratuita o Google pode usar o conteúdo enviado para melh
 - **Leitor estilo Kindle:** o texto completo vem da Europe PMC e fica salvo no aparelho para ler offline. Aa muda o tamanho da letra, a fonte e o tema. A posição de leitura é lembrada.
 - **Traduzir (ícone do globo):** a IA traduz o artigo por trechos, conforme você avança. A tradução fica guardada, então reabrir o artigo não gasta cota.
 - **Glossário:** selecione uma palavra ou expressão (ou ligue o modo toque, ícone da mão, e toque na palavra). A IA explica o sentido naquele contexto e a palavra vai para Leituras → Glossário, com a frase de origem, a pronúncia e a exportação em CSV (serve para o Anki). Sem IA, a palavra fica salva e é pesquisada depois.
+- **Trocou de endereço ou de aparelho?** Na primeira tela, toque em **Restaurar backup (.json)** e escolha o arquivo em Arquivos/iCloud. As configurações vêm junto; só a chave da IA precisa ser colada de novo.
 - **Anteriores:** semanas passadas e qualquer artigo de acesso aberto que você abrir colando o link, o PMCID ou o DOI.
 - O glossário e o progresso entram no backup. O texto dos artigos, não (é baixado de novo quando preciso).
 

@@ -415,3 +415,4 @@ body.reading #toast{bottom:calc(var(--safe-b) + 16px)}
 .lt-ctx mark,.lt-gctx mark{background:var(--gsoft);color:var(--ink);border-radius:3px;padding:0 2px;font-style:normal}
 .lt-gi .t{font-size:17px}
 input[type=range]{accent-color:var(--g)}
+#onb .btn,#ltAdd .btn{flex:none;white-space:nowrap}

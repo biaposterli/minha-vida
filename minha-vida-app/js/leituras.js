@@ -488,7 +488,7 @@ setTimeout(async () => {
   if (!S.settings || !navigator.onLine) return;
   const d = await ltLoadList(); const w = d && d.semanas && d.semanas[0];
   const L = lst();
-  if (w && L.seen !== w.semana && S.view !== 'leituras') toast(`Nova lista de leituras: ${w.artigos.length} artigos.`, { ms: 9000, action: { label: 'Ver', fn: () => { S.ui.lt.tab = 'semana'; go('leituras'); } } });
+  if (w && L.seen !== w.semana && S.view !== 'leituras' && !sheets.length && !$('#toast').children.length) toast(`Nova lista de leituras: ${w.artigos.length} artigos.`, { ms: 9000, action: { label: 'Ver', fn: () => { S.ui.lt.tab = 'semana'; go('leituras'); } } });
 }, 2500);
 // se o app abriu direto numa tela daqui (antes deste arquivo carregar), redesenha
 if (/^#(leituras|ler)$/.test(location.hash) && S.settings && S.view !== location.hash.slice(1)) route();

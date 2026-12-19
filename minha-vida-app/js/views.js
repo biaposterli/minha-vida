@@ -74,7 +74,7 @@ VIEWS.hoje = () => {
     entrada: () => { const p = all('inbox').filter(i => i.status === 'pendente'); return p.length ? `<section class="card"><h2>Caixa de entrada <span class="pill">${p.length}</span><a class="more" href="#entrada">Organizar</a></h2><p class="small muted" style="margin:0">${p.length} item(ns) aguardando classificação.</p></section>` : ''; }
   };
   const order = st.home.filter(x => x.on && cards[x.id]).map(x => cards[x.id]());
-  const onboard = !st.onboarded ? `<section class="card" style="border-color:var(--g2)"><h2>Bem-vinda ao Minha Vida</h2><p class="small" style="margin:0 0 8px">Tudo fica guardado neste aparelho, sem conta e sem mensalidade. Como você quer ser chamada?</p><form class="row" id="onb"><input type="text" name="n" placeholder="Seu nome" aria-label="Seu nome"><button class="btn p">Salvar</button></form><p class="tiny muted" style="margin:10px 0 0">No iPhone, abra pelo Safari e use Compartilhar → Adicionar à Tela de Início. Faça backups em Configurações: o iOS pode apagar dados de sites pouco usados.</p></section>` : '';
+  const onboard = !st.onboarded ? `<section class="card" style="border-color:var(--g2)"><h2>Bem-vinda ao Minha Vida</h2><p class="small" style="margin:0 0 8px">Tudo fica guardado neste aparelho, sem conta e sem mensalidade. Como você quer ser chamada?</p><form class="row" id="onb"><input type="text" name="n" placeholder="Seu nome" aria-label="Seu nome"><button class="btn p">Salvar</button></form><div class="row wrap" style="margin-top:10px;gap:8px"><span class="small">Já usou o app antes?</span><label class="btn sm">${ic('inbox', 's')} Restaurar backup (.json)<input type="file" accept="application/json,.json" id="onbImp" hidden></label></div><p class="tiny muted" style="margin:10px 0 0">No iPhone, abra pelo Safari e use Compartilhar → Adicionar à Tela de Início. Faça backups em Configurações: o iOS pode apagar dados de sites pouco usados.</p></section>` : '';
   const oldest = [...S.recs.values()].reduce((m, r) => r.createdAt && r.createdAt < m ? r.createdAt : m, new Date().toISOString());
   const bk = st.onboarded && daysBetween(oldest.slice(0, 10), td) >= 7 && (!st.lastBackup || daysBetween(st.lastBackup.slice(0, 10), td) > 14) ? `<div class="warn">Último backup: ${st.lastBackup ? esc(relDay(st.lastBackup.slice(0, 10))) : 'nunca'}. <a href="#config">Fazer backup</a></div>` : '';
   return {
@@ -88,6 +88,7 @@ VIEWS.hoje = () => {
     after(m) {
       bindCommon(m);
       $('#quick', m).onsubmit = e => { e.preventDefault(); const v = e.target.q.value.trim(); if (v) openCapture(v, { auto: true }); };
+      const oi = $('#onbImp', m); if (oi) oi.onchange = e => { const fl = e.target.files[0]; if (fl) importBackup(fl); e.target.value = ''; };
       const ob = $('#onb', m); if (ob) ob.onsubmit = async e => { e.preventDefault(); S.settings.name = e.target.n.value.trim(); S.settings.onboarded = true; await saveSettings(); requestPersist(); render(); };
       m.addEventListener('click', async e => { const hb = e.target.closest('[data-hab]'); if (hb) await toggleHabit(byId(hb.dataset.hab), today()); const tt = e.target.closest('[data-ttab]'); if (tt) S.ui.taskTab = tt.dataset.ttab; });
     }
@@ -973,18 +974,31 @@ async function importBackup(file) {
   for (const r of data.records) { if (r && typeof r.id === 'string' && TYPE_LABEL[r.type]) ok.push(r); else bad.push(r); }
   let nw = 0, newer = 0, same = 0, older = 0;
   for (const r of ok) { const cur = S.recs.get(r.id); if (!cur) nw++; else if ((r.updatedAt || '') > (cur.updatedAt || '')) newer++; else if (r.updatedAt === cur.updatedAt) same++; else older++; }
+  const fresh = ![...S.recs.values()].some(r => TYPE_LABEL[r.type]) || !S.settings.onboarded;
   const byType = {}; ok.forEach(r => byType[r.type] = (byType[r.type] || 0) + 1);
   const sh = openSheet({ title: 'Importar backup', body: `<p class="small" style="margin-top:0">Backup de ${esc(new Date(data.exportedAt).toLocaleString('pt-BR'))}.</p><table class="t">${Object.entries(byType).map(([k, v]) => `<tr><td>${esc(TYPE_LABEL[k])}</td><td class="r">${v}</td></tr>`).join('')}</table>
     <ul class="small"><li><b>${nw}</b> novos</li><li><b>${newer}</b> mais recentes que os daqui (serão atualizados)</li><li><b>${same + older}</b> iguais ou mais antigos (ignorados — sem duplicar)</li>${bad.length ? `<li>${bad.length} inválidos (ignorados)</li>` : ''}${data.files ? `<li>${data.files.length} anexos</li>` : ''}</ul>
-    <label class="cb small"><input type="checkbox" id="impset"> Substituir também as configurações</label>`, footer: '<button class="btn" data-close>Cancelar</button><button class="btn p" data-ok>Importar</button>' });
+    <label class="cb small"><input type="checkbox" id="impset" ${fresh ? 'checked' : ''}> ${fresh ? 'Trazer também as configurações (nome, tema, categorias, IA)' : 'Substituir também as configurações'}</label>`, footer: '<button class="btn" data-close>Cancelar</button><button class="btn p" data-ok>Importar</button>' });
   sh.el.querySelector('[data-ok]').onclick = async () => {
     try {
       const put = ok.filter(r => { const cur = S.recs.get(r.id); return !cur || (r.updatedAt || '') > (cur.updatedAt || ''); });
       if (!S.memoryOnly && put.length) await DB.put('records', put);
       put.forEach(r => S.recs.set(r.id, r));
       if (data.files && !S.memoryOnly) for (const f of data.files) { try { const blob = await (await fetch(f.data)).blob(); await DB.put('files', { id: f.id, name: f.name, mime: f.mime, size: f.size, blob }); } catch (e) { } }
-      if ($('#impset', sh.el).checked && data.settings) { S.settings = Object.assign(structuredClone(DEFAULTS), data.settings, { id: 'settings', type: 'settings' }); await saveSettings(); applyTheme(); }
-      sh.close(); toast(`Importação concluída: ${put.length} registro(s) gravados`); render();
+      let needKey = false;
+      if ($('#impset', sh.el).checked && data.settings) {
+        const keep = { ai: S.settings.ai, gcal: S.settings.gcal, leituras: S.settings.leituras };
+        S.settings = Object.assign(structuredClone(DEFAULTS), data.settings, { id: 'settings', type: 'settings', onboarded: true });
+        // o backup não leva a chave da IA nem o acesso ao Google: mantém os deste aparelho, se houver
+        if (S.settings.ai && keep.ai && keep.ai.key) S.settings.ai.key = keep.ai.key;
+        if (S.settings.gcal && keep.gcal && keep.gcal.token) Object.assign(S.settings.gcal, { token: keep.gcal.token, exp: keep.gcal.exp });
+        if (!data.settings.leituras && keep.leituras) S.settings.leituras = keep.leituras;
+        needKey = !!(S.settings.ai && S.settings.ai.on && !S.settings.ai.key);
+        await saveSettings(); applyTheme();
+      } else if (!S.settings.onboarded && put.length) { S.settings.onboarded = true; if (!S.settings.name && data.settings && data.settings.name) S.settings.name = data.settings.name; await saveSettings(); }
+      sh.close();
+      toast(`Importação concluída: ${put.length} registro(s) gravados.${needKey ? ' Cole de novo a chave da IA em Configurações (o backup não guarda a chave).' : ''}`, needKey ? { ms: 12000, action: { label: 'Abrir', fn: () => go('config') } } : {});
+      render();
     } catch (e) { toast('Falha na importação: ' + e.message); }
   };
 }
