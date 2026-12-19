@@ -1,6 +1,6 @@
 /* Minha Vida — núcleo: utilidades, banco local (IndexedDB), registros, formulários e ações seguras. */
 'use strict';
-const APP_VERSION = '1.7.3';
+const APP_VERSION = '1.7.4';
 const P = window.MVParser;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];

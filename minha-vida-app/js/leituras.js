@@ -169,6 +169,8 @@ function ltBlocks(root, out, lvl = 2) {
       const r = ltInline(c); if (r.text) out.push({ k: 'p', ...r });
       for (const f of c.querySelectorAll('fig, table-wrap')) ltFig(f, out);
       for (const l of c.querySelectorAll(':scope > list')) ltBlocks(l, out, lvl);
+      // figuras "flutuantes" (fim do XML): entram logo depois do parágrafo que as cita pela primeira vez
+      const pc = LT._pc; if (pc) for (const x of c.querySelectorAll('xref[ref-type="fig"], xref[ref-type="table"]')) for (const rid of (x.getAttribute('rid') || '').split(/\s+/)) { const f = pc.floats.get(rid); if (f && !pc.used.has(rid)) { pc.used.add(rid); ltFig(f, out); } }
     } else if (tag === 'list') {
       for (const it of c.querySelectorAll(':scope > list-item')) { const r = ltInline(it); if (r.text) out.push({ k: 'li', ...r }); }
     } else if (tag === 'fig' || tag === 'table-wrap') ltFig(c, out);
@@ -177,11 +179,21 @@ function ltBlocks(root, out, lvl = 2) {
   }
   return out;
 }
+const ltHref = n => n ? (n.getAttribute('xlink:href') || n.getAttributeNS('http://www.w3.org/1999/xlink', 'href') || n.getAttribute('href') || '') : '';
+function ltTable(t) {
+  const rows = [...t.querySelectorAll('tr')].slice(0, 80);
+  if (!rows.length) return '';
+  return `<div class="lt-tbl"><table>${rows.map(tr => `<tr>${[...tr.children].filter(c => /^(td|th)$/.test(c.localName)).map(c => { const tag = c.localName === 'th' || (c.parentElement && c.parentElement.localName === 'thead') ? 'th' : 'td'; const sp = ['colspan', 'rowspan'].map(a => c.getAttribute(a) && /^\d+$/.test(c.getAttribute(a)) ? ` ${a}="${c.getAttribute(a)}"` : '').join(''); return `<${tag}${sp}>${ltInline(c).html}</${tag}>`; }).join('')}</tr>`).join('')}</table></div>`;
+}
 function ltFig(f, out) {
-  const lab = (f.querySelector(':scope > label') || {}).textContent || (f.localName === 'fig' ? 'Figura' : 'Tabela');
+  const pc = LT._pc; const fid = f.getAttribute('id'); if (pc && fid) { if (pc.done.has(fid)) return; pc.done.add(fid); }
+  const isT = f.localName === 'table-wrap';
+  const lab = (f.querySelector(':scope > label') || {}).textContent || (isT ? 'Tabela' : 'Figura');
   const cap = f.querySelector(':scope > caption');
   const r = cap ? ltInline(cap) : { html: '', text: '' };
-  out.push({ k: 'fig', label: lab.trim(), table: f.localName === 'table-wrap', html: r.html, text: r.text });
+  let img = ltHref(f.querySelector('graphic')); if (img && !/\.(jpe?g|png|gif|tiff?)$/i.test(img)) img += '.jpg';
+  const tbl = isT ? (() => { const t = f.querySelector('table'); return t ? ltTable(t) : ''; })() : '';
+  out.push({ k: 'fig', label: lab.trim(), table: isT, img: img.replace(/\.tiff?$/i, '.jpg'), tbl, html: r.html, text: r.text });
 }
 function ltParse(xml, id) {
   const d = new DOMParser().parseFromString(xml, 'application/xml');
@@ -195,17 +207,20 @@ function ltParse(xml, id) {
   const doi = q('article-id[pub-id-type="doi"]');
   const abs = [...meta.querySelectorAll('abstract')].filter(a => !a.getAttribute('abstract-type') || /^(summary)$/.test(a.getAttribute('abstract-type')))[0] || meta.querySelector('abstract');
   const blocks = [];
+  LT._pc = { floats: new Map([...d.querySelectorAll('floats-group > fig, floats-group > table-wrap')].map(f => [f.getAttribute('id'), f])), used: new Set(), done: new Set() };
   if (abs) { blocks.push({ k: 'h', lvl: 2, html: 'Abstract', text: 'Abstract', abs: true }); const n0 = blocks.length; ltBlocks(abs, blocks, 3); if (blocks.length === n0) { const r = ltInline(abs); if (r.text) blocks.push({ k: 'p', ...r }); } }
   const body = d.querySelector('body');
   if (body) ltBlocks(body, blocks, 2);
   for (const f of d.querySelectorAll('floats-group > fig, floats-group > table-wrap')) ltFig(f, blocks);
+  LT._pc = null;
+  const ver = q('article-id[pub-id-type="pmcid-ver"]') || `${id}.1`;
   const refs = [...d.querySelectorAll('ref-list ref')].map(r => { const l = q('label', r); const c = r.querySelector('mixed-citation, element-citation, citation'); return { label: l, text: c ? c.textContent.replace(/\s+/g, ' ').trim() : r.textContent.replace(/\s+/g, ' ').trim() }; });
   blocks.forEach((b, i) => { b.i = i; });
   const words = blocks.reduce((a, b) => a + (b.text.split(/\s+/).length || 0), 0);
   return {
     id, title: titleN ? ltInline(titleN).html : 'Sem título', titleText: titleN ? ltInline(titleN).text : '',
     authors, journal: q('journal-title', d), year: q('pub-date year'), doi,
-    license: lic ? lic.textContent.replace(/\s+/g, ' ').trim() : '', licUrl, blocks, refs, words, hasBody: !!body
+    license: lic ? lic.textContent.replace(/\s+/g, ' ').trim() : '', licUrl, ver, blocks, refs, words, hasBody: !!body
   };
 }
 /* duas fontes do mesmo texto (JATS): a que responder primeiro vence; cada uma com tempo-limite */
@@ -279,7 +294,13 @@ function ltBlockHtml(b, pt) {
   if (b.k === 'h') return `<h${b.lvl} class="${cls}" data-i="${b.i}" lang="${lang}">${inner}</h${b.lvl}>`;
   if (b.k === 'li') return `<p class="${cls} lt-li" data-i="${b.i}" lang="${lang}">${inner}</p>`;
   if (b.k === 'q') return `<blockquote class="${cls}" data-i="${b.i}" lang="${lang}">${inner}</blockquote>`;
-  if (b.k === 'fig') return `<figure class="lt-fig"><figcaption class="${cls}" data-i="${b.i}" lang="${lang}"><b>${esc(b.label)}.</b> ${inner}</figcaption><div class="tiny muted">${b.table ? 'Tabela' : 'Imagem'} disponível no artigo original.</div></figure>`;
+  if (b.k === 'fig') {
+    const a = LT.art; const id = a ? a.id : '';
+    const src = b.img && a ? `https://pmc-oa-opendata.s3.amazonaws.com/${encodeURIComponent(a.ver)}/${encodeURIComponent(b.img)}` : '';
+    const alt = b.img && a ? `https://europepmc.org/articles/${encodeURIComponent(id)}/bin/${encodeURIComponent(b.img)}` : '';
+    const media = src ? `<button type="button" class="lt-imgb" data-zoom aria-label="Ampliar ${esc(b.label)}"><img loading="lazy" decoding="async" src="${src}" data-alt="${alt}" alt="${esc(b.label)}"></button>` : b.tbl || '';
+    return `<figure class="lt-fig">${media}<figcaption class="${cls}" data-i="${b.i}" lang="${lang}"><b>${esc(b.label)}.</b> ${inner}</figcaption>${media ? '' : `<div class="tiny muted">${b.table ? 'Tabela' : 'Imagem'} disponível no artigo original.</div>`}</figure>`;
+  }
   return `<p class="${cls}" data-i="${b.i}" lang="${lang}">${inner}</p>`;
 }
 
@@ -337,6 +358,8 @@ VIEWS.ler = () => {
         if (e.target.closest('[data-lt-undone]')) { ltMark(id, false); return; }
         if (LT.tap) { const w = ltWordAt(e.clientX, e.clientY); if (w) { e.preventDefault(); ltLookup(w.word, w.ctx); } }
       });
+      m.addEventListener('error', e => { const im = e.target; if (!im || im.tagName !== 'IMG' || !im.closest('.lt-fig')) return; if (im.dataset.alt && !im.dataset.tried) { im.dataset.tried = '1'; im.src = im.dataset.alt; } else { const b = im.closest('.lt-imgb'); if (b) b.outerHTML = '<div class="tiny muted">Imagem indisponível agora — veja no artigo original.</div>'; } }, true);
+      m.addEventListener('click', e => { const z = e.target.closest('[data-zoom]'); if (!z || LT.tap) return; const im = z.querySelector('img'); const cap = z.closest('figure').querySelector('figcaption'); openSheet({ title: (cap && cap.querySelector('b') ? cap.querySelector('b').textContent.replace(/\.$/, '') : 'Figura'), cls: 'lt-zoom', body: `<div class="lt-zimg"><img src="${esc(im.currentSrc || im.src)}" alt=""></div><p class="small">${cap ? cap.innerHTML : ''}</p>` }); });
       $('#ltSelB', m).onclick = () => { const s = LT._sel; if (s) { window.getSelection().removeAllRanges(); $('#ltSel').hidden = true; ltLookup(s.word, s.ctx); } };
     }
   };
