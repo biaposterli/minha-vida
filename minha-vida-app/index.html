@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' data: blob: https://www.googleapis.com https://oauth2.googleapis.com https://generativelanguage.googleapis.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Minha Vida</title>
+<meta name="description" content="Organizador pessoal local-first: agenda, tarefas, finanças, vida acadêmica e oportunidades.">
+<meta name="theme-color" content="#f3ebdf">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Minha Vida">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top" id="top"><h1>Minha Vida</h1></header>
+<div id="upd" class="banner"></div><div id="net"></div>
+<main id="main" tabindex="-1"><p class="muted">Carregando…</p></main>
+<div id="composerHost"></div>
+<nav class="bar" id="nav" aria-label="Navegação principal"></nav>
+<div id="toast" aria-live="polite"></div>
+<noscript><p style="padding:20px">Ative o JavaScript para usar o Minha Vida.</p></noscript>
+<script src="js/parser.js"></script>
+<script src="js/core.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/gcal.js"></script>
+<script src="js/views.js"></script>
+</body>
+</html>
