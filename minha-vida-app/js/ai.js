@@ -42,14 +42,35 @@ async function aiTestKey() {
   return ms;
 }
 /** Tenta o modelo escolhido; se estiver sobrecarregado ou indisponível, tenta os próximos da lista. */
+/* Limite por minuto da camada gratuita: "lite" aceita ~15 pedidos/min; os Flash normais, ~5.
+   O app conta os próprios pedidos e fica um pouco abaixo disso, para não levar erro 429. */
+AI.calls = {};
+const aiRpm = m => /lite/.test(m) ? 13 : 4;
+const aiRecent = m => { const t = Date.now() - 60000; return (AI.calls[m] = (AI.calls[m] || []).filter(x => x > t)); };
+const aiFree = m => aiRecent(m).length < aiRpm(m);
+const aiWaitMs = m => { const r = aiRecent(m); return r.length ? Math.max(0, r[0] + 60500 - Date.now()) : 0; };
 async function aiGenerate(system, user, opts = {}) {
   const a = aic();
-  const order = [a.model, ...(a.models || []).filter(m => m !== a.model)].filter(Boolean).slice(0, 4);
+  // depois do modelo escolhido, tenta primeiro os "lite" (limite maior) e só então os Flash
+  const rest = (a.models || []).filter(m => m !== a.model);
+  const order = [a.model, ...rest.filter(m => /lite/.test(m) && !/preview/.test(m)), ...rest.filter(m => !/lite/.test(m) || /preview/.test(m))].filter(Boolean).slice(0, 4);
   let last;
-  for (let i = 0; i < order.length; i++) {
-    try { const r = await aiGenerateWith(order[i], system, user, opts); if (i > 0) { a.fallbackUsed = order[i]; } return r; }
-    catch (e) { last = e; if (!['busy', 'model', 'quota'].includes(e.code)) throw e; /* passa direto para o próximo modelo, sem esperar */ }
+  for (let round = 0; round < 2; round++) {
+    let tried = 0;
+    for (let i = 0; i < order.length; i++) {
+      const m = order[i];
+      if (!aiFree(m)) continue; // este modelo já usou a cota deste minuto: vai para o próximo
+      tried++; aiRecent(m).push(Date.now());
+      try { const r = await aiGenerateWith(m, system, user, opts); a.fallbackUsed = i > 0 ? m : ''; return r; }
+      catch (e) { last = e; if (e.code === 'quota') AI.calls[m] = Array(aiRpm(m)).fill(Date.now()); if (!['busy', 'model', 'quota'].includes(e.code)) throw e; }
+    }
+    // todos no limite do minuto: espera o primeiro liberar (no máximo 1 min) e tenta mais uma vez
+    if (round === 0 && (!tried || (last && last.code === 'quota')) && opts.wait !== false) {
+      const ms = Math.min(...order.map(aiWaitMs)); if (ms > 0 && ms <= 61000) { if (opts.onWait) opts.onWait(ms); await new Promise(r => setTimeout(r, ms)); continue; }
+    }
+    break;
   }
+  if (!last) last = new AIErr('Limite por minuto da IA atingido. Tente de novo em 1 minuto.', 'quota');
   throw last && last.code === 'busy' ? new AIErr('Os modelos de IA estão sobrecarregados agora (instabilidade do Google). Tente em alguns minutos — enquanto isso, uso as regras do app.', 'busy') : last;
 }
 async function aiGenerateWith(model, system, user, { json = true, temperature = 0.2, files = [], think } = {}) {

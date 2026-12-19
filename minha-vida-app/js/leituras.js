@@ -424,7 +424,7 @@ async function ltTrPump() {
   if (!batch.length) return;
   LT.trBusy = true; ltStatus(`Traduzindo… (${a.blocks.filter(b => LT.tr[b.i]).length + batch.length}/${a.blocks.length})`);
   try {
-    const r = await aiGenerate(LT_TR_SYS, JSON.stringify(batch.map(b => b.text)), { temperature: 0.1 });
+    const r = await aiGenerate(LT_TR_SYS, JSON.stringify(batch.map(b => b.text)), { temperature: 0.1, onWait: ms => ltStatus(`Pausa curta: limite por minuto do Gemini. A tradução continua em ${Math.ceil(ms / 1000)} s…`) });
     const t = r && Array.isArray(r.t) ? r.t : null;
     if (!t || t.length !== batch.length) throw new AIErr('A tradução voltou incompleta.', 'format');
     batch.forEach((b, k) => { if (typeof t[k] === 'string' && t[k].trim()) LT.tr[b.i] = t[k].trim(); LT.trQ.delete(b.i); });
@@ -440,6 +440,7 @@ async function ltTrPump() {
     if (e.code === 'format' && batch.length > 1 && LT.trFail < 3) { /* tenta de novo em lotes menores */ batch.slice(Math.ceil(batch.length / 2)).forEach(b => LT.trQ.delete(b.i)); }
     else { batch.forEach(b => LT.trQ.delete(b.i)); }
     ltStatus(`${e.message || 'Erro na tradução.'} ${e.code === 'quota' ? 'Tente mais tarde.' : ''}`);
+    if (e.code === 'quota' && LT.trFail < 4) { batch.forEach(b => LT.trQ.add(b.i)); ltStatus('Limite do Gemini atingido: a tradução continua sozinha em 1 minuto. (Se for o limite do dia, ele volta por volta das 5h.)'); LT.trBusy = false; clearTimeout(LT._trT); LT._trT = setTimeout(ltTrPump, 61000); return; }
     if (e.code === 'quota' || e.code === 'key' || LT.trFail >= 3) { LT.trBusy = false; return; }
   } finally { LT.trBusy = false; }
   setTimeout(ltTrPump, 400);

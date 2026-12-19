@@ -1,7 +1,7 @@
 /* Minha Vida — service worker.
    Arquivos do app: rede primeiro (sempre a versão publicada mais nova), cópia em cache só quando estiver sem internet.
    Seus dados não passam por aqui: ficam no IndexedDB. */
-const CACHE = 'minhavida-v1.7.4';
+const CACHE = 'minhavida-v1.7.5';
 const ASSETS = ['./', './index.html', './styles.css', './js/parser.js', './js/core.js', './js/ai.js', './js/gcal.js', './js/views.js', './js/leituras.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './fonts/fraunces.woff2', './fonts/caveat.woff2'];
 self.addEventListener('install', e => {
   self.skipWaiting(); // a versão nova assume logo, sem esperar o app ser fechado
