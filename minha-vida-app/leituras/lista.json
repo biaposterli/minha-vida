@@ -1,0 +1,84 @@
+{
+  "formato": "minhavida-leituras",
+  "versao": 1,
+  "atualizado": "2026-12-19",
+  "semanas": [
+    {
+      "semana": "2026-12-20",
+      "titulo": "Semana de 20 de dezembro",
+      "nota": "primeira lista: o essencial de imunologia tipo 2, parasitoses no Brasil e IA",
+      "artigos": [
+        {
+          "pmcid": "PMC8186895",
+          "doi": "10.1590/0037-8682-0033-2021",
+          "titulo": "Prevalence of intestinal parasitic infections in Brazil: a systematic review",
+          "autores": "Celestino AO et al.",
+          "revista": "Rev Soc Bras Med Trop",
+          "ano": "2021",
+          "tema": "Parasitoses no Brasil",
+          "porque": "Leitura curta e direta. Traz a prevalência nacional e por região que você vai citar no TCC, nos artigos dos CMEIs e na revisão Uma Só Saúde."
+        },
+        {
+          "pmcid": "PMC10460967",
+          "doi": "10.1084/jem.20221381",
+          "titulo": "Targeting helminths: The expanding world of type 2 immune effector mechanisms",
+          "autores": "Maizels RM, Gause WC",
+          "revista": "J Exp Med",
+          "ano": "2023",
+          "tema": "Imunologia tipo 2",
+          "porque": "Panorama atual de como a resposta tipo 2 elimina helmintos, escrito por dois nomes centrais da área. Ótima base para a prova e o projeto de doutorado."
+        },
+        {
+          "pmcid": "PMC10605326",
+          "doi": "10.3390/cells12202477",
+          "titulo": "Tuft Cells: Detectors, Amplifiers, Effectors and Targets in Parasite Infection",
+          "autores": "Campillo Poveda M et al.",
+          "revista": "Cells",
+          "ano": "2023",
+          "tema": "Imunologia tipo 2",
+          "porque": "Explica as células tufo, que percebem o parasita no epitélio e disparam a via IL-25 → ILC2. Tem coautoria de Gerbe e Jay, autores de um dos artigos que abriram o tema em 2016."
+        },
+        {
+          "pmcid": "PMC11356857",
+          "doi": "10.3390/pathogens13080608",
+          "titulo": "Interaction between Intestinal Parasites and the Gut Microbiota: Implications for the Intestinal Immune Response and Host Defence",
+          "autores": "Grondin JA et al.",
+          "revista": "Pathogens",
+          "ano": "2024",
+          "tema": "Parasito, microbiota e hospedeiro",
+          "porque": "Liga protozoários e helmintos à microbiota e à resposta imune intestinal. Abre perguntas de pesquisa que conversam com os dados das crianças de Natal."
+        },
+        {
+          "pmcid": "PMC11515461",
+          "doi": "10.1186/s40249-024-01238-9",
+          "titulo": "Global burden of soil-transmitted helminth infections, 1990–2021",
+          "autores": "Chen J et al.",
+          "revista": "Infect Dis Poverty",
+          "ano": "2024",
+          "tema": "Epidemiologia",
+          "porque": "Dados do Global Burden of Disease sobre geo-helmintos. Bom para entender DALYs e tendências e para situar o Brasil no cenário mundial."
+        },
+        {
+          "pmcid": "PMC12179260",
+          "doi": "10.1038/s41598-025-97652-6",
+          "titulo": "AI tutoring outperforms in-class active learning: an RCT introducing a novel research-based design in an authentic educational setting",
+          "autores": "Kestin G et al.",
+          "revista": "Sci Rep",
+          "ano": "2025",
+          "tema": "IA na educação",
+          "porque": "O ensaio randomizado mais citado sobre tutor de IA. Repare em como o tutor foi desenhado, porque isso serve direto para o Biologia em Investigação e para o Enteroparasitos em Foco."
+        },
+        {
+          "pmcid": "PMC12219859",
+          "doi": "10.1038/s41598-025-02755-9",
+          "titulo": "Deep learning-based automated detection and multiclass classification of soil-transmitted helminths and Schistosoma mansoni eggs in fecal smear images",
+          "autores": "Oyibo P et al.",
+          "revista": "Sci Rep",
+          "ano": "2025",
+          "tema": "IA no diagnóstico",
+          "porque": "Usa microscópio digital barato e deep learning para identificar ovos no Kato-Katz. Ideias para o Pirajá e para a sua bolsa de ciência de dados."
+        }
+      ]
+    }
+  ]
+}

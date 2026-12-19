@@ -56,6 +56,17 @@ Garantias: a IA nunca grava nada. Ela devolve dados estruturados, o app confere 
 A chave fica só no aparelho e não vai para o backup. Sem internet ou se o limite gratuito acabar, o app usa as regras locais.
 Privacidade: na camada gratuita o Google pode usar o conteúdo enviado para melhorar os produtos dele, e pessoas podem revisar.
 
+## Leituras (Mais → Leituras)
+
+- **Esta semana:** lista curada que chega pelo arquivo `leituras/lista.json` do repositório. Uma tarefa agendada do Claude acrescenta uma semana nova todo domingo, só com artigos de **acesso aberto**. Quando chega lista nova, o app avisa ao abrir.
+- **Leitor estilo Kindle:** o texto completo vem da Europe PMC e fica salvo no aparelho para ler offline. Aa muda o tamanho da letra, a fonte e o tema. A posição de leitura é lembrada.
+- **Traduzir (ícone do globo):** a IA traduz o artigo por trechos, conforme você avança. A tradução fica guardada, então reabrir o artigo não gasta cota.
+- **Glossário:** selecione uma palavra ou expressão (ou ligue o modo toque, ícone da mão, e toque na palavra). A IA explica o sentido naquele contexto e a palavra vai para Leituras → Glossário, com a frase de origem, a pronúncia e a exportação em CSV (serve para o Anki). Sem IA, a palavra fica salva e é pesquisada depois.
+- **Anteriores:** semanas passadas e qualquer artigo de acesso aberto que você abrir colando o link, o PMCID ou o DOI.
+- O glossário e o progresso entram no backup. O texto dos artigos, não (é baixado de novo quando preciso).
+
+Formato de `leituras/lista.json`: `{"semanas":[{"semana":"AAAA-MM-DD","titulo":"…","nota":"…","artigos":[{"pmcid":"PMC…","doi":"…","titulo":"…","autores":"…","revista":"…","ano":"…","tema":"…","porque":"…"}]}]}` (semana mais nova primeiro).
+
 ## Google Agenda (opcional, exige Google Cloud)
 
 O app cria no seu Google um calendário próprio, **“Minha Vida”**, e mantém os eventos sincronizados nos dois sentidos:
@@ -96,6 +107,8 @@ js/ai.js              integração com a IA (Gemini)
 js/gcal.js            sincronização com o Google Agenda
 js/core.js            banco local, registros, formulários, ações seguras
 js/views.js           telas e inicialização
+js/leituras.js        leituras: lista semanal, leitor, tradução e glossário
+leituras/lista.json   lista semanal de artigos (atualizada pela tarefa agendada)
 sw.js                 cache offline do app
 manifest.webmanifest  instalação na Tela de Início
 icons/                ícones

@@ -1,13 +1,13 @@
 /* Minha Vida — service worker.
    Arquivos do app: rede primeiro (sempre a versão publicada mais nova), cópia em cache só quando estiver sem internet.
    Seus dados não passam por aqui: ficam no IndexedDB. */
-const CACHE = 'minhavida-v1.6.3';
-const ASSETS = ['./', './index.html', './styles.css', './js/parser.js', './js/core.js', './js/ai.js', './js/gcal.js', './js/views.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './fonts/fraunces.woff2', './fonts/caveat.woff2'];
+const CACHE = 'minhavida-v1.7.0';
+const ASSETS = ['./', './index.html', './styles.css', './js/parser.js', './js/core.js', './js/ai.js', './js/gcal.js', './js/views.js', './js/leituras.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './fonts/fraunces.woff2', './fonts/caveat.woff2'];
 self.addEventListener('install', e => {
   self.skipWaiting(); // a versão nova assume logo, sem esperar o app ser fechado
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(ASSETS.map(u => fetch(u, { cache: 'reload' }).then(r => r.ok && c.put(u, r)).catch(() => { })))));
 });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && !k.startsWith('mv-leituras')).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('message', e => { if (e.data === 'skip') self.skipWaiting(); });
 self.addEventListener('fetch', e => {
   const req = e.request; const url = new URL(req.url);
